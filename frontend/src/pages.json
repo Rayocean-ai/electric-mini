@@ -1,0 +1,144 @@
+{
+	"pages": [
+		{
+			"path": "pages/login/login",
+			"style": {
+				"navigationBarTitleText": "登录",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/index/index",
+			"style": {
+				"navigationBarTitleText": "首页",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/branch/branch",
+			"style": {
+				"navigationBarTitleText": "网点列表",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/device/device",
+			"style": {
+				"navigationBarTitleText": "设备列表",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/profile/profile",
+			"style": {
+				"navigationBarTitleText": "我的",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/personnel/personnel",
+			"style": {
+				"navigationBarTitleText": "人员管理"
+			}
+		},
+		{
+			"path": "pages/branch/add",
+			"style": {
+				"navigationBarTitleText": "添加网点"
+			}
+		},
+		{
+			"path": "pages/device/add",
+			"style": {
+				"navigationBarTitleText": "添加设备"
+			}
+		},
+		{
+			"path": "pages/branch/detail",
+			"style": {
+				"navigationBarTitleText": "网点详情"
+			}
+		},
+		{
+			"path": "pages/branch/edit",
+			"style": {
+				"navigationBarTitleText": "编辑网点"
+			}
+		},
+		{
+			"path": "pages/device/detail",
+			"style": {
+				"navigationBarTitleText": "设备详情"
+			}
+		},
+		{
+			"path": "pages/device/edit",
+			"style": {
+				"navigationBarTitleText": "编辑设备"
+			}
+		},
+		{
+			"path": "pages/profile/info",
+			"style": {
+				"navigationBarTitleText": "个人信息"
+			}
+		},
+		{
+			"path": "pages/profile/favorites",
+			"style": {
+				"navigationBarTitleText": "我的收藏"
+			}
+		},
+		{
+			"path": "pages/profile/notifications",
+			"style": {
+				"navigationBarTitleText": "消息通知"
+			}
+		},
+		{
+			"path": "pages/notifications/index",
+			"style": {
+				"navigationBarTitleText": "消息中心",
+				"navigationStyle": "custom"
+			}
+		}
+	],
+	"globalStyle": {
+		"navigationBarTextStyle": "black",
+		"navigationBarTitleText": "电力设备管理",
+		"navigationBarBackgroundColor": "#FFFFFF",
+		"backgroundColor": "#F5F5F5"
+	},
+	"tabBar": {
+		"color": "#999999",
+		"selectedColor": "#165DFF",
+		"backgroundColor": "#FFFFFF",
+		"borderStyle": "black",
+		"list": [
+			{
+				"pagePath": "pages/index/index",
+				"text": "首页",
+				"iconPath": "static/tabbar/home-active.png",
+				"selectedIconPath": "static/tabbar/home-active.png"
+			},
+			{
+				"pagePath": "pages/branch/branch",
+				"text": "网点",
+				"iconPath": "static/tabbar/branch-active.png",
+				"selectedIconPath": "static/tabbar/branch-active.png"
+			},
+			{
+				"pagePath": "pages/device/device",
+				"text": "设备",
+				"iconPath": "static/tabbar/device-active.png",
+				"selectedIconPath": "static/tabbar/device-active.png"
+			},
+			{
+				"pagePath": "pages/profile/profile",
+				"text": "我的",
+				"iconPath": "static/tabbar/profile-active.png",
+				"selectedIconPath": "static/tabbar/profile-active.png"
+			}
+		]
+	}
+}
