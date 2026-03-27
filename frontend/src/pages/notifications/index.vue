@@ -8,38 +8,32 @@
         <text class="action-btn" @click="clearAll">清空</text>
       </view>
     </view>
-    
+
     <!-- 连接状态 -->
     <view class="status-bar" :class="{ 'connected': pushState.isConnected }">
       <text class="status-dot"></text>
       <text class="status-text">{{ pushState.isConnected ? '实时推送已连接' : '推送未连接' }}</text>
       <text class="unread-badge" v-if="pushState.unreadCount > 0">{{ pushState.unreadCount }}</text>
     </view>
-    
+
     <!-- 通知列表 -->
     <scroll-view scroll-y class="notification-list">
       <view v-if="pushState.notifications.length === 0" class="empty-state">
-        <text class="empty-text">暂无消息</text>
+        <text class="empty-text">{{ emptyText }}</text>
       </view>
-      
-      <view 
-        v-for="item in pushState.notifications" 
-        :key="item.id"
-        class="notification-item"
-        :class="{ 
-          'unread': !item.isRead,
-          'critical': item.level === 'critical',
-          'warning': item.level === 'warning'
-        }"
-        @click="handleClick(item)"
-      >
+
+      <view v-for="item in pushState.notifications" :key="item.id" class="notification-item" :class="{
+        'unread': !item.isRead,
+        'critical': item.level === 'critical',
+        'warning': item.level === 'warning'
+      }" @click="handleClick(item)">
         <!-- 删除按钮 -->
         <view class="delete-btn" @click.stop="deleteItem(item)">🗑️</view>
         <!-- 类型图标 -->
         <view class="notif-icon" :class="getIconClass(item.type)">
           <text class="icon">{{ getIcon(item.type) }}</text>
         </view>
-        
+
         <!-- 内容 -->
         <view class="notif-content">
           <view class="notif-header">
@@ -52,7 +46,7 @@
             <text class="meta-tag" v-if="item.device_name">{{ item.device_name }}</text>
           </view>
         </view>
-        
+
         <!-- 未读标记 -->
         <view class="unread-dot" v-if="!item.isRead"></view>
       </view>
@@ -61,11 +55,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { pushState, markAsRead, clearNotifications, subscribe, onPushEvent, initPush } from '@/stores/push'
 import { getNotifications, getUnreadCount, markAllRead as apiMarkAllRead, deleteNotification, clearAllNotifications } from '@/api/push'
 
 const userId = '1' // 默认用户 ID
+
+// 空状态文本
+const emptyText = computed(() => {
+  return '暂无消息'
+})
 
 // 类型图标映射
 const iconMap: Record<string, string> = {
@@ -112,16 +111,16 @@ function formatTime(timestamp: string): string {
   const date = new Date(timestamp)
   const now = new Date()
   const diff = now.getTime() - date.getTime()
-  
+
   const minutes = Math.floor(diff / 60000)
   const hours = Math.floor(diff / 3600000)
   const days = Math.floor(diff / 86400000)
-  
+
   if (minutes < 1) return '刚刚'
   if (minutes < 60) return `${minutes}分钟前`
   if (hours < 24) return `${hours}小时前`
   if (days < 7) return `${days}天前`
-  
+
   return `${date.getMonth() + 1}/${date.getDate()}`
 }
 
@@ -204,7 +203,7 @@ async function deleteItem(item: any) {
 function handleClick(item: any) {
   // 标记为已读
   markAsRead(item.id)
-  
+
   // 根据类型处理点击
   if (item.device_id) {
     // 跳转到设备详情
@@ -223,16 +222,16 @@ function handleClick(item: any) {
 onMounted(async () => {
   // 初始化推送服务
   initPush(userId)
-  
+
   // 订阅管理员频道（接收所有通知）
   subscribe('admin')
   subscribe(`user:${userId}`)
-  
+
   // 监听故障告警
-  onPushEvent('faultAlert', (data) => {
+  onPushEvent('faultAlert', (data: any) => {
     console.log('[通知页面] 收到故障告警:', data)
   })
-  
+
   // 加载历史通知
   await loadNotifications()
 })
@@ -240,10 +239,14 @@ onMounted(async () => {
 // 加载历史通知
 async function loadNotifications() {
   try {
+    // 先清空本地通知列表，避免重复
+    pushState.notifications.splice(0, pushState.notifications.length)
+
     const notifications = await getNotifications(userId)
     console.log('[通知页面] 加载历史通知:', notifications)
+
     // 将历史通知添加到 pushState
-    pushState.notifications.splice(0, 0, ...notifications.map((n: any) => ({
+    const mappedNotifications = notifications.map((n: any) => ({
       id: `hist-${n.id}`,
       type: n.type || 'system_message',
       level: n.level || 'info',
@@ -255,8 +258,10 @@ async function loadNotifications() {
       site_name: n.site_name,
       timestamp: n.created_at || n.timestamp || new Date().toISOString(),
       isRead: n.is_read || false
-    })))
-    
+    }))
+
+    pushState.notifications.push(...mappedNotifications)
+
     // 更新未读数
     const unreadCount = await getUnreadCount(userId)
     pushState.unreadCount = unreadCount
@@ -284,17 +289,17 @@ onUnmounted(() => {
   padding: 20rpx 30rpx;
   background-color: #fff;
   border-bottom: 1rpx solid #eee;
-  
+
   .title {
     font-size: 36rpx;
     font-weight: bold;
     color: #333;
   }
-  
+
   .actions {
     display: flex;
     gap: 20rpx;
-    
+
     .action-btn {
       font-size: 28rpx;
       color: #666;
@@ -310,26 +315,26 @@ onUnmounted(() => {
   padding: 16rpx 30rpx;
   background-color: #fff;
   border-bottom: 1rpx solid #eee;
-  
+
   &.connected {
     .status-dot {
       background-color: #52c41a;
     }
   }
-  
+
   .status-dot {
     width: 16rpx;
     height: 16rpx;
     border-radius: 50%;
     background-color: #999;
   }
-  
+
   .status-text {
     font-size: 26rpx;
     color: #666;
     flex: 1;
   }
-  
+
   .unread-badge {
     background: linear-gradient(135deg, #ff6b6b, #ee5a5a);
     color: #fff;
@@ -351,7 +356,7 @@ onUnmounted(() => {
   justify-content: center;
   align-items: center;
   padding: 100rpx 0;
-  
+
   .empty-text {
     font-size: 28rpx;
     color: #999;
@@ -366,23 +371,23 @@ onUnmounted(() => {
   background-color: #fff;
   border-radius: 16rpx;
   position: relative;
-  
+
   &.unread {
     background-color: #f0f7ff;
-    
+
     .notif-title {
       font-weight: bold;
     }
   }
-  
+
   &.critical {
     border-left: 6rpx solid #ff4d4f;
   }
-  
+
   &.warning {
     border-left: 6rpx solid #faad14;
   }
-  
+
   .unread-dot {
     position: absolute;
     top: 24rpx;
@@ -392,7 +397,7 @@ onUnmounted(() => {
     border-radius: 50%;
     background-color: #1890ff;
   }
-  
+
   .delete-btn {
     position: absolute;
     top: 20rpx;
@@ -405,7 +410,7 @@ onUnmounted(() => {
     font-size: 32rpx;
     opacity: 0.6;
     transition: opacity 0.2s;
-    
+
     &:active {
       opacity: 1;
     }
@@ -421,15 +426,15 @@ onUnmounted(() => {
   align-items: center;
   font-size: 40rpx;
   flex-shrink: 0;
-  
+
   &.icon-critical {
     background-color: #fff1f0;
   }
-  
+
   &.icon-warning {
     background-color: #fff7e6;
   }
-  
+
   &.icon-info {
     background-color: #e6f7ff;
   }
@@ -471,7 +476,7 @@ onUnmounted(() => {
   display: flex;
   gap: 12rpx;
   margin-top: 12rpx;
-  
+
   .meta-tag {
     font-size: 24rpx;
     color: #1890ff;

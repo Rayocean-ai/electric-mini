@@ -41,18 +41,6 @@
                 </view>
             </view>
 
-            <view class="menu-item" @click="goToNotifications">
-                <view class="menu-left">
-                    <view class="menu-icon" style="background-color: #fff2f0;">
-                        <text>!</text>
-                    </view>
-                    <text class="menu-text">消息通知</text>
-                </view>
-                <view class="menu-right">
-                    <text class="menu-badge unread" v-if="unreadCount > 0">{{ unreadCount }}</text>
-                    <text class="menu-arrow">›</text>
-                </view>
-            </view>
         </view>
 
         <!-- 退出登录 -->

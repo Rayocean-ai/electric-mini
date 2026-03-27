@@ -3,7 +3,7 @@
  * 提供设备状态变更、告警、提醒等实时推送功能
  */
 
-type PushMessageType = 
+type PushMessageType =
   | 'connected'
   | 'device_update'
   | 'device_status_change'
@@ -12,6 +12,7 @@ type PushMessageType =
   | 'inspection_reminder'
   | 'threshold_alert'
   | 'system_message'
+  | 'sub_department_message'
   | 'test_message'
   | 'subscribed'
   | 'unsubscribed'
@@ -25,6 +26,8 @@ interface PushMessage {
   device_name?: string
   site_id?: number
   site_name?: string
+  sub_department?: string
+  subscribed_channels?: string[]
   message?: string
   title?: string
   content?: string
@@ -48,22 +51,27 @@ class PushService {
   private reconnectInterval = 3000 // 3 秒
   private maxReconnectInterval = 30000 // 30 秒
   private currentReconnectInterval = 3000
-  
+
+  // 用户二级部门
+  private subDepartment: string | null = null
+
   constructor() {
     // 获取 API 基础 URL - 使用公网地址
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
     const host = 'localhost:8889' // 后端 WebSocket 端口
     this.baseUrl = `${protocol}//${host}`
   }
-  
+
   /**
    * 初始化推送服务
    * @param userId 用户 ID
    * @param token 认证 token
+   * @param subDepartment 二级部门名称
    */
-  init(userId: string, token?: string) {
+  init(userId: string, token?: string, subDepartment?: string) {
     this.userId = userId
     this.token = token || `user:${userId}`
+    this.subDepartment = subDepartment || null
     this.connect()
   }
   
@@ -93,6 +101,13 @@ class PushService {
         try {
           const message: PushMessage = JSON.parse(event.data)
           console.log('[Push] 收到消息:', message)
+
+          // 保存二级部门信息（从连接成功消息中获取）
+          if (message.type === 'connected' && message.sub_department) {
+            this.subDepartment = message.sub_department
+            console.log('[Push] 已记录二级部门:', this.subDepartment)
+          }
+
           this.handleMessage(message)
         } catch (e) {
           console.error('[Push] 消息解析失败:', e)
@@ -328,6 +343,8 @@ export const pushService = new PushService()
 // 默认导出
 export default pushService
 
+import request from './request'
+
 /**
  * 获取用户通知列表
  */
@@ -339,9 +356,8 @@ export async function getNotifications(userId?: string, unreadOnly?: boolean) {
   const query = new URLSearchParams(params).toString()
   const url = `/api/notifications${query ? '?' + query : ''}`
   
-  const res = await uni.request({ url, method: 'GET' })
-  const data = (res.data as any).data
-  return data?.items || []
+  const res = await request<{ items: any[] }>({ url, method: 'GET' })
+  return res?.items || []
 }
 
 /**
@@ -349,9 +365,8 @@ export async function getNotifications(userId?: string, unreadOnly?: boolean) {
  */
 export async function getUnreadCount(userId?: string) {
   const params = userId ? `?user_id=${userId}` : ''
-  const res = await uni.request({ url: `/api/notifications/unread-count${params}`, method: 'GET' })
-  const data = (res.data as any).data
-  return data?.unread_count || data?.count || 0
+  const res = await request<{ count: number }>({ url: `/api/notifications/unread-count${params}`, method: 'GET' })
+  return res?.count || 0
 }
 
 /**

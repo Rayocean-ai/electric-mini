@@ -23,7 +23,7 @@ from db_models import (
 from services.websocket_manager import manager
 from services.push_service import get_push_service
 from models import (
-    UserLogin, UserInfo, UserStats,
+    UserLogin, UserInfo, UserStats, PhoneRegister,
     Site, SiteDetail, SiteCreate,
     Device, DeviceDetail, DeviceCreate,
     Inspection, InspectionCreate,
@@ -513,6 +513,42 @@ def init_db_data():
             db.add(settings)
             db.commit()
 
+        # 检查是否已有通知数据
+        if db.query(DBNotification).first() is None:
+            notifications = [
+                DBNotification(
+                    title="巡检提醒",
+                    content="城南变电站日常巡检任务待执行，请及时处理",
+                    type="inspection",
+                    is_read=False,
+                    related_id=1
+                ),
+                DBNotification(
+                    title="保养到期提醒",
+                    content="城西配电房开关柜保养计划即将到期，请尽快完成",
+                    type="maintenance",
+                    is_read=False,
+                    related_id=2
+                ),
+                DBNotification(
+                    title="故障通知",
+                    content="城北供电所3号设备出现故障，请及时处理",
+                    type="fault",
+                    is_read=True,
+                    related_id=None
+                ),
+                DBNotification(
+                    title="系统通知",
+                    content="系统将于今晚22:00进行维护升级",
+                    type="system",
+                    is_read=True,
+                    related_id=None
+                )
+            ]
+            for notification in notifications:
+                db.add(notification)
+            db.commit()
+
     finally:
         db.close()
 
@@ -549,7 +585,8 @@ async def login(user_data: UserLogin, db: Session = Depends(get_db)):
                 "username": user.username,
                 "name": user.name,
                 "role": user.role,
-                "avatar": user.avatar
+                "avatar": user.avatar,
+                "phone": user.phone
             }
         }
     )
@@ -559,6 +596,67 @@ async def login(user_data: UserLogin, db: Session = Depends(get_db)):
 async def logout():
     """用户登出"""
     return ResponseModel(code=200, message="登出成功")
+
+
+@app.post("/api/auth/register-phone", response_model=ResponseModel, tags=["用户认证"])
+async def register_phone(register_data: PhoneRegister, db: Session = Depends(get_db)):
+    """
+    手机号一键注册
+
+    - **phone**: 手机号（11位数字，1开头）
+
+    注册成功后自动返回登录凭证
+    """
+    phone = register_data.phone
+
+    # 检查手机号是否已注册
+    existing_user = db.query(DBUser).filter(DBUser.username == phone).first()
+    if existing_user:
+        raise HTTPException(status_code=400, detail="该手机号已注册，请直接登录")
+
+    # 检查手机号是否已被其他用户绑定
+    existing_phone = db.query(DBUser).filter(DBUser.phone == phone).first()
+    if existing_phone:
+        raise HTTPException(status_code=400, detail="该手机号已被使用")
+
+    # 生成默认密码（手机号后6位）
+    default_password = phone[-6:]
+
+    # 创建新用户
+    new_user = DBUser(
+        username=phone,
+        password=default_password,
+        name=f"用户{phone}",
+        role="engineer",
+        phone=phone,
+        avatar=None,
+        status="active"
+    )
+
+    try:
+        db.add(new_user)
+        db.commit()
+        db.refresh(new_user)
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"注册失败：{str(e)}")
+
+    return ResponseModel(
+        code=200,
+        message="注册成功",
+        data={
+            "token": f"fake_token_{new_user.id}",
+            "user": {
+                "id": new_user.id,
+                "username": new_user.username,
+                "name": new_user.name,
+                "role": new_user.role,
+                "avatar": new_user.avatar,
+                "phone": new_user.phone
+            },
+            "default_password": default_password
+        }
+    )
 
 
 @app.get("/api/auth/user-info", response_model=ResponseModel, tags=["用户认证"])
@@ -662,14 +760,18 @@ async def get_dashboard_stats(db: Session = Depends(get_db)):
     """获取仪表盘统计数据"""
     # 从数据库查询网点统计
     total_sites = db.query(DBSite).count()
-    
+
     # 从数据库查询设备统计
     total_devices = db.query(DBDevice).count()
-    normal_devices = db.query(DBDevice).filter(DBDevice.status == DeviceStatus.NORMAL.value).count()
-    maintenance_devices = db.query(DBDevice).filter(DBDevice.status == DeviceStatus.MAINTENANCE.value).count()
-    fault_devices = db.query(DBDevice).filter(DBDevice.status == DeviceStatus.FAULT.value).count()
-    disabled_devices = db.query(DBDevice).filter(DBDevice.status == DeviceStatus.DISABLED.value).count()
-    
+    normal_devices = db.query(DBDevice).filter(
+        DBDevice.status == DeviceStatus.NORMAL.value).count()
+    maintenance_devices = db.query(DBDevice).filter(
+        DBDevice.status == DeviceStatus.MAINTENANCE.value).count()
+    fault_devices = db.query(DBDevice).filter(
+        DBDevice.status == DeviceStatus.FAULT.value).count()
+    disabled_devices = db.query(DBDevice).filter(
+        DBDevice.status == DeviceStatus.DISABLED.value).count()
+
     # 查询今日新增（简化处理：查询所有网点和设备的趋势，实际可根据 created_at 字段计算）
     # 这里暂时返回 0，因为没有 created_at 数据
     site_trend = 0
@@ -678,7 +780,8 @@ async def get_dashboard_stats(db: Session = Depends(get_db)):
     fault_trend = 0
 
     # 查询最近任务（从保养计划中获取）
-    recent_plans = db.query(DBMaintenancePlan).order_by(DBMaintenancePlan.created_at.desc()).limit(2).all()
+    recent_plans = db.query(DBMaintenancePlan).order_by(
+        DBMaintenancePlan.created_at.desc()).limit(2).all()
     recent_tasks = []
     for plan in recent_plans:
         recent_tasks.append({
@@ -1175,7 +1278,7 @@ async def update_device(device_id: int, device: DeviceCreate, db: Session = Depe
     existing_device.install_date = device.install_date
     existing_device.manufacturer = device.manufacturer
     existing_device.model = device.model
-    
+
     # 支持更新状态
     if hasattr(device, 'status') and device.status:
         existing_device.status = device.status
@@ -1224,7 +1327,7 @@ async def update_device_status(device_id: int, status: str = Body(..., embed=Tru
     # 推送状态变更通知
     push_service = get_push_service(db)
     await push_service.push_device_status_change(device_id, old_status, status)
-    
+
     # 如果是故障状态，额外推送故障告警
     if status == "fault":
         await push_service.push_fault_alert(device_id)
@@ -1624,20 +1727,20 @@ async def get_notifications(
     """获取通知列表"""
     # 构建查询
     query = db.query(DBNotification)
-    
+
     # 筛选
     if type:
         query = query.filter(DBNotification.type == type.value)
     if is_read is not None:
         query = query.filter(DBNotification.is_read == is_read)
-    
+
     # 按时间倒序
     query = query.order_by(DBNotification.created_at.desc())
-    
+
     # 分页
     total = query.count()
     notifications = query.offset((page - 1) * page_size).limit(page_size).all()
-    
+
     # 转换数据
     items = []
     for n in notifications:
@@ -1650,21 +1753,23 @@ async def get_notifications(
             "related_id": n.related_id,
             "created_at": n.created_at.strftime("%Y-%m-%d %H:%M") if n.created_at else ""
         })
-    
+
     return ResponseModel(code=200, message="success", data={"total": total, "page": page, "page_size": page_size, "items": items})
 
 
 @app.get("/api/notifications/unread-count", response_model=ResponseModel, tags=["通知"])
 async def get_unread_count(db: Session = Depends(get_db)):
     """获取未读通知数量"""
-    count = db.query(DBNotification).filter(DBNotification.is_read == False).count()
+    count = db.query(DBNotification).filter(
+        DBNotification.is_read == False).count()
     return ResponseModel(code=200, message="success", data={"count": count})
 
 
 @app.put("/api/notifications/{notification_id}/read", response_model=ResponseModel, tags=["通知"])
 async def mark_notification_read(notification_id: int, db: Session = Depends(get_db)):
     """标记通知已读"""
-    notification = db.query(DBNotification).filter(DBNotification.id == notification_id).first()
+    notification = db.query(DBNotification).filter(
+        DBNotification.id == notification_id).first()
     if not notification:
         raise HTTPException(status_code=404, detail="通知不存在")
 
@@ -1684,10 +1789,11 @@ async def mark_all_read(db: Session = Depends(get_db)):
 @app.delete("/api/notifications/{notification_id}", response_model=ResponseModel, tags=["通知"])
 async def delete_notification(notification_id: int, db: Session = Depends(get_db)):
     """删除单条通知"""
-    notification = db.query(DBNotification).filter(DBNotification.id == notification_id).first()
+    notification = db.query(DBNotification).filter(
+        DBNotification.id == notification_id).first()
     if not notification:
         raise HTTPException(status_code=404, detail="通知不存在")
-    
+
     db.delete(notification)
     db.commit()
     return ResponseModel(code=200, message="删除成功")
@@ -1699,7 +1805,6 @@ async def clear_all_notifications(db: Session = Depends(get_db)):
     db.query(DBNotification).delete()
     db.commit()
     return ResponseModel(code=200, message="清空成功")
-
 
 
 # ==================== 人员管理接口 ====================
@@ -1746,6 +1851,7 @@ async def get_personnel(
             "phone": user.phone,
             "email": user.email,
             "department": user.department,
+            "sub_department": user.sub_department,
             "position": user.position,
             "avatar": user.avatar,
             "status": user.status,
@@ -1770,6 +1876,7 @@ async def get_personnel_detail(person_id: int, db: Session = Depends(get_db)):
         "phone": user.phone,
         "email": user.email,
         "department": user.department,
+        "sub_department": user.sub_department,
         "position": user.position,
         "avatar": user.avatar,
         "status": user.status,
@@ -1795,6 +1902,7 @@ async def create_personnel(person: PersonnelCreate, db: Session = Depends(get_db
         phone=person.phone,
         email=person.email,
         department=person.department,
+        sub_department=person.sub_department,
         position=person.position,
         avatar=None,
         status="active"
@@ -1811,6 +1919,7 @@ async def create_personnel(person: PersonnelCreate, db: Session = Depends(get_db
         "phone": new_user.phone,
         "email": new_user.email,
         "department": new_user.department,
+        "sub_department": new_user.sub_department,
         "position": new_user.position,
         "avatar": new_user.avatar,
         "status": new_user.status,
@@ -1844,6 +1953,7 @@ async def update_personnel(person_id: int, person: PersonnelUpdate, db: Session 
         "phone": existing_user.phone,
         "email": existing_user.email,
         "department": existing_user.department,
+        "sub_department": existing_user.sub_department,
         "position": existing_user.position,
         "avatar": existing_user.avatar,
         "status": existing_user.status,
@@ -2244,11 +2354,11 @@ async def change_password(
 # ==================== WebSocket 推送 ====================
 
 @app.websocket("/ws/push")
-async def websocket_push(websocket: WebSocket):
+async def websocket_push(websocket: WebSocket, db: Session = Depends(get_db)):
     """
     WebSocket 推送连接端点
     连接方式：ws://host:port/ws/push?token=xxx
-    用户连接后会自动订阅个人频道 user:{user_id}
+    用户连接后会自动订阅个人频道 user:{user_id} 和二级部门频道 sub_dept:{dept}
     也可以订阅其他频道：device:{id}, site:{id}, admin
     """
     # 获取 token 并验证用户
@@ -2256,35 +2366,49 @@ async def websocket_push(websocket: WebSocket):
     if not token:
         await websocket.close(code=4001, reason="Missing token")
         return
-    
+
     # 简单验证：token 格式为 "user:{user_id}" 或直接是 user_id
     user_id = token.replace("user:", "")
-    
-    # 实际应用中应该验证 token 的有效性
-    # 这里简化处理，假设 token 有效
-    
-    # 建立连接
-    connected = await manager.connect(websocket, user_id)
+
+    # 查询用户二级部门信息
+    sub_department = None
+    try:
+        user = db.query(DBUser).filter(DBUser.id == int(user_id)).first()
+        if user:
+            sub_department = user.sub_department
+    except Exception as e:
+        print(f"[WebSocket] 查询用户信息失败：{e}")
+
+    # 建立连接，传入二级部门信息
+    connected = await manager.connect(websocket, user_id, sub_department)
     if not connected:
         await websocket.close(code=4002, reason="Connection failed")
         return
-    
+
     try:
         # 发送欢迎消息
-        await websocket.send_json({
+        welcome_message = {
             "type": "connected",
             "user_id": user_id,
             "message": "推送服务已连接",
             "timestamp": datetime.now().isoformat()
-        })
-        
+        }
+        if sub_department:
+            welcome_message["sub_department"] = sub_department
+            welcome_message["subscribed_channels"] = [
+                f"user:{user_id}", f"sub_dept:{sub_department}"]
+        else:
+            welcome_message["subscribed_channels"] = [f"user:{user_id}"]
+
+        await websocket.send_json(welcome_message)
+
         # 保持连接并处理订阅请求
         while True:
             data = await websocket.receive_text()
             try:
                 message = json.loads(data)
                 action = message.get("action")
-                
+
                 if action == "subscribe":
                     channel = message.get("channel")
                     if channel:
@@ -2294,7 +2418,7 @@ async def websocket_push(websocket: WebSocket):
                             "channel": channel,
                             "timestamp": datetime.now().isoformat()
                         })
-                
+
                 elif action == "unsubscribe":
                     channel = message.get("channel")
                     if channel:
@@ -2304,19 +2428,19 @@ async def websocket_push(websocket: WebSocket):
                             "channel": channel,
                             "timestamp": datetime.now().isoformat()
                         })
-                
+
                 elif action == "ping":
                     await websocket.send_json({
                         "type": "pong",
                         "timestamp": datetime.now().isoformat()
                     })
-                    
+
             except json.JSONDecodeError:
                 await websocket.send_json({
                     "type": "error",
                     "message": "Invalid JSON"
                 })
-                
+
     except WebSocketDisconnect:
         manager.disconnect(websocket)
     except Exception as e:
@@ -2339,13 +2463,13 @@ async def test_push(
 ):
     """测试推送功能"""
     push_service = get_push_service(db)
-    
+
     await manager.send_personal(user_id=str(user_id), message={
         "type": "test_message",
         "message": message,
         "timestamp": datetime.now().isoformat()
     })
-    
+
     return ResponseModel(code=200, message=f"测试消息已推送给用户 {user_id}")
 
 
@@ -2361,6 +2485,32 @@ async def broadcast_message(
     return ResponseModel(code=200, message="广播成功")
 
 
+@app.post("/api/push/sub-department", response_model=ResponseModel, tags=["推送"])
+async def push_to_sub_department(
+    sub_department: str = Body(..., embed=True),
+    title: str = Body(..., embed=True),
+    content: str = Body(..., embed=True),
+    level: str = Body("info", embed=True),
+    db: Session = Depends(get_db)
+):
+    """向指定二级部门推送消息"""
+    push_service = get_push_service(db)
+
+    await push_service.push_to_sub_department(
+        sub_department=sub_department,
+        title=title,
+        content=content,
+        level=level,
+        extra_data={"sender": "system"}
+    )
+
+    return ResponseModel(
+        code=200,
+        message=f"消息已推送到二级部门 '{sub_department}'",
+        data={"sub_department": sub_department, "title": title}
+    )
+
+
 @app.post("/api/devices/{device_id}/status", response_model=ResponseModel, tags=["推送"])
 async def update_device_status_with_push(
     device_id: int,
@@ -2371,15 +2521,15 @@ async def update_device_status_with_push(
     device = db.query(DBDevice).filter(DBDevice.id == device_id).first()
     if not device:
         raise HTTPException(status_code=404, detail="设备不存在")
-    
+
     old_status = device.status
     device.status = status
     db.commit()
-    
+
     # 推送状态变更通知
     push_service = get_push_service(db)
     await push_service.push_device_status_change(device_id, old_status, status)
-    
+
     return ResponseModel(code=200, message="状态已更新并推送")
 
 

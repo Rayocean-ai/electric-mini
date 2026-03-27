@@ -13,8 +13,25 @@ export const login = (username: string, password: string) => {
       name: string
       role: string
       avatar: string | null
+      phone: string | null
     }
   }>('/api/auth/login', { username, password })
+}
+
+// 手机号一键注册
+export const registerByPhone = (phone: string) => {
+  return post<{
+    token: string
+    user: {
+      id: number
+      username: string
+      name: string
+      role: string
+      avatar: string | null
+      phone: string | null
+    }
+    default_password: string
+  }>('/api/auth/register-phone', { phone })
 }
 
 // 登出

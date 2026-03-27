@@ -17,13 +17,14 @@
 
         <!-- 人员列表 -->
         <scroll-view class="personnel-list" scroll-y @scrolltolower="loadMore">
-            <view class="personnel-item" v-for="item in personnelList" :key="item.id" @click="goToDetail(item.id)">
+            <view class="personnel-item" v-for="item in personnelList" :key="item.id" @click="goToEdit(item.id)">
                 <view class="personnel-info">
                     <text class="personnel-name">{{ item.name }}</text>
                     <text class="personnel-role">{{ formatRole(item.role) }}</text>
                 </view>
                 <view class="personnel-dept">
                     <text class="dept-text">{{ item.department || '暂无部门' }}</text>
+                    <text class="sub-dept-text" v-if="item.sub_department">{{ item.sub_department }}</text>
                     <text class="position-text">{{ item.position || '暂无职位' }}</text>
                 </view>
                 <view class="personnel-contact">
@@ -57,7 +58,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { getPersonnelList, type Personnel, type UserRole } from '@/api/personnel'
 
 // 数据
@@ -143,10 +144,10 @@ const loadMore = () => {
     fetchPersonnelList(true)
 }
 
-// 跳转到详情
-const goToDetail = (id: number) => {
+// 跳转到编辑
+const goToEdit = (id: number) => {
     uni.navigateTo({
-        url: `/pages/personnel/detail?id=${id}`
+        url: `/pages/personnel/edit?id=${id}`
     })
 }
 
@@ -159,6 +160,16 @@ const goToAdd = () => {
 
 onMounted(() => {
     fetchPersonnelList()
+    // 监听人员更新事件
+    uni.$on('personnelUpdated', () => {
+        page.value = 1
+        fetchPersonnelList()
+    })
+})
+
+// 页面卸载时移除监听
+onUnmounted(() => {
+    uni.$off('personnelUpdated')
 })
 </script>
 
@@ -253,9 +264,17 @@ onMounted(() => {
 }
 
 .dept-text,
+.sub-dept-text,
 .position-text {
     font-size: 26rpx;
     color: #666;
+}
+
+.sub-dept-text {
+    background-color: #f0f0f0;
+    padding: 2rpx 12rpx;
+    border-radius: 8rpx;
+    font-size: 24rpx;
 }
 
 .personnel-contact {

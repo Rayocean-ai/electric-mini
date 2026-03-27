@@ -18,6 +18,7 @@ export interface Personnel {
   phone?: string
   email?: string
   department?: string
+  sub_department?: string
   position?: string
   avatar?: string
   status: UserStatus
@@ -33,6 +34,7 @@ export interface PersonnelCreate {
   phone?: string
   email?: string
   department?: string
+  sub_department?: string
   position?: string
 }
 
@@ -43,6 +45,7 @@ export interface PersonnelUpdate {
   phone?: string
   email?: string
   department?: string
+  sub_department?: string
   position?: string
   status?: UserStatus
 }

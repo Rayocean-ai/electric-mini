@@ -9,8 +9,18 @@
       <text class="app-subtitle">专业的信息系统管理解决方案</text>
     </view>
 
+    <!-- 登录/注册切换标签 -->
+    <view class="tab-section">
+      <view class="tab-item" :class="{ active: mode === 'login' }" @click="switchMode('login')">
+        <text class="tab-text">登录</text>
+      </view>
+      <view class="tab-item" :class="{ active: mode === 'register' }" @click="switchMode('register')">
+        <text class="tab-text">手机号注册</text>
+      </view>
+    </view>
+
     <!-- 登录表单 -->
-    <view class="form-section">
+    <view class="form-section" v-if="mode === 'login'">
       <view class="input-group">
         <text class="input-label">用户名</text>
         <view class="input-wrapper">
@@ -33,8 +43,29 @@
 
       <view class="extra-links">
         <text class="link" @click="forgotPassword">忘记密码?</text>
-        <text class="divider">|</text>
-        <text class="link" @click="register">注册账号</text>
+      </view>
+    </view>
+
+    <!-- 注册表单 -->
+    <view class="form-section" v-if="mode === 'register'">
+      <view class="input-group">
+        <text class="input-label">手机号</text>
+        <view class="input-wrapper">
+          <text class="input-icon">📱</text>
+          <input v-model="registerForm.phone" type="number" maxlength="11" placeholder="请输入手机号" class="input" />
+        </view>
+      </view>
+
+      <view class="tips-text">
+        <text class="tips">注册后默认密码为手机号后6位</text>
+      </view>
+
+      <button class="login-btn" :loading="loading" :disabled="loading" @click="handleRegister">
+        {{ loading ? '注册中...' : '一键注册' }}
+      </button>
+
+      <view class="extra-links">
+        <text class="link" @click="switchMode('login')">已有账号？去登录</text>
       </view>
     </view>
 
@@ -47,14 +78,30 @@
 
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
-import { login } from '@/api/auth'
+import { login, registerByPhone } from '@/api/auth'
 
 const loading = ref(false)
+const mode = ref<'login' | 'register'>('login')
 
 const form = reactive({
   username: 'admin',
   password: '123456'
 })
+
+const registerForm = reactive({
+  phone: ''
+})
+
+// 切换登录/注册模式
+const switchMode = (newMode: 'login' | 'register') => {
+  mode.value = newMode
+}
+
+// 验证手机号格式
+const validatePhone = (phone: string): boolean => {
+  const phoneRegex = /^1[3-9]\d{9}$/
+  return phoneRegex.test(phone)
+}
 
 // 登录处理
 const handleLogin = async () => {
@@ -91,13 +138,50 @@ const handleLogin = async () => {
   }
 }
 
-// 忘记密码
-const forgotPassword = () => {
-  uni.showToast({ title: '功能开发中', icon: 'none' })
+// 注册处理
+const handleRegister = async () => {
+  const phone = registerForm.phone.trim()
+
+  if (!phone) {
+    uni.showToast({ title: '请输入手机号', icon: 'none' })
+    return
+  }
+
+  if (!validatePhone(phone)) {
+    uni.showToast({ title: '请输入正确的手机号', icon: 'none' })
+    return
+  }
+
+  loading.value = true
+  try {
+    const res = await registerByPhone(phone)
+    console.log('注册接口返回数据:', JSON.stringify(res, null, 2))
+
+    // 保存登录信息
+    uni.setStorageSync('token', res.token)
+    uni.setStorageSync('userInfo', res.user)
+
+    uni.showToast({
+      title: `注册成功，默认密码：${res.default_password}`,
+      icon: 'none',
+      duration: 3000
+    })
+
+    // 跳转到首页
+    setTimeout(() => {
+      uni.switchTab({ url: '/pages/index/index' })
+    }, 2000)
+  } catch (error: any) {
+    console.error('注册失败:', error)
+    const errorMsg = error?.message || '注册失败，请稍后重试'
+    uni.showToast({ title: errorMsg, icon: 'none' })
+  } finally {
+    loading.value = false
+  }
 }
 
-// 注册
-const register = () => {
+// 忘记密码
+const forgotPassword = () => {
   uni.showToast({ title: '功能开发中', icon: 'none' })
 }
 </script>
@@ -117,7 +201,43 @@ const register = () => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding-top: 100rpx;
+  padding-top: 60rpx;
+}
+
+.tab-section {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 30rpx;
+  padding: 0 40rpx;
+}
+
+.tab-item {
+  flex: 1;
+  text-align: center;
+  padding: 24rpx 0;
+  position: relative;
+}
+
+.tab-item.active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 60rpx;
+  height: 4rpx;
+  background: #165DFF;
+  border-radius: 2rpx;
+}
+
+.tab-text {
+  font-size: 32rpx;
+  color: #999;
+}
+
+.tab-item.active .tab-text {
+  color: #165DFF;
+  font-weight: bold;
 }
 
 .logo-icon {
@@ -184,6 +304,15 @@ const register = () => {
   flex: 1;
   font-size: 30rpx;
   color: #333;
+}
+
+.tips-text {
+  margin-bottom: 30rpx;
+}
+
+.tips {
+  font-size: 24rpx;
+  color: #999;
 }
 
 .login-btn {

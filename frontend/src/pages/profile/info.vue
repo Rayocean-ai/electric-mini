@@ -67,6 +67,7 @@ import { uploadAvatar, updateUserProfile, changePassword as changePwd } from '@/
 
 interface UserInfo {
     id?: number
+    username?: string
     name: string
     role: string
     avatar?: string | null
@@ -202,8 +203,17 @@ const changePassword = () => {
 
 onMounted(() => {
     const info = uni.getStorageSync('userInfo')
+    console.log('从本地存储获取的用户信息:', info)
     if (info) {
         userInfo.value = { ...userInfo.value, ...info }
+        // 兼容处理：如果 phone 为空但 username 是手机号格式，则使用 username
+        if (!userInfo.value.phone && userInfo.value.username) {
+            const phoneRegex = /^1[3-9]\d{9}$/
+            if (phoneRegex.test(userInfo.value.username)) {
+                userInfo.value.phone = userInfo.value.username
+            }
+        }
+        console.log('设置后的 userInfo:', userInfo.value)
     }
 })
 </script>

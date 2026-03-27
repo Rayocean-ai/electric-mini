@@ -42,6 +42,18 @@
 			}
 		},
 		{
+			"path": "pages/personnel/edit",
+			"style": {
+				"navigationBarTitleText": "编辑人员"
+			}
+		},
+		{
+			"path": "pages/personnel/add",
+			"style": {
+				"navigationBarTitleText": "添加人员"
+			}
+		},
+		{
 			"path": "pages/branch/add",
 			"style": {
 				"navigationBarTitleText": "添加网点"

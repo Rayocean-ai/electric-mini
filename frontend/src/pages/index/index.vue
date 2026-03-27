@@ -119,7 +119,7 @@
 import { ref, onMounted, computed } from 'vue'
 import { getDashboardStats } from '@/api/dashboard'
 import { getUserInfo } from '@/api/auth'
-import { pushState, initPush, subscribe, markAsRead } from '@/stores/push'
+import { pushState, initPush, subscribe } from '@/stores/push'
 import { getNotifications, getUnreadCount } from '@/api/push'
 
 const userName = ref('用户')
@@ -238,10 +238,8 @@ const viewAllTasks = () => {
 
 // 显示通知
 const showNotifications = () => {
-  // 标记为已读
-  markAsRead()
-  // 跳转到通知页面
-  uni.navigateTo({ url: '/pages/notifications/index' })
+  // 跳转到我的-消息通知页面
+  uni.navigateTo({ url: '/pages/profile/notifications' })
 }
 
 // 跳转到个人中心
@@ -268,13 +266,23 @@ onMounted(async () => {
 // 加载通知数量和列表
 async function loadNotificationCount() {
   try {
+    console.log('[首页] 开始加载通知数量...')
+    // 先清空本地通知列表
+    pushState.notifications.splice(0, pushState.notifications.length)
+    pushState.unreadCount = 0
+
+    console.log('[首页] 调用 getUnreadCount API...')
     const count = await getUnreadCount(userId.value)
+    console.log('[首页] API 返回未读数:', count)
     pushState.unreadCount = count
-    
+    console.log('[首页] pushState.unreadCount 已设置为:', pushState.unreadCount)
+
     // 加载历史通知
+    console.log('[首页] 调用 getNotifications API...')
     const notifications = await getNotifications(userId.value)
+    console.log('[首页] API 返回通知列表:', notifications)
     if (notifications.length > 0) {
-      pushState.notifications.unshift(...notifications.map((n: any) => ({
+      pushState.notifications.push(...notifications.map((n: any) => ({
         id: `hist-${n.id}`,
         type: n.type || 'system_message',
         level: n.level || 'info',
@@ -288,8 +296,8 @@ async function loadNotificationCount() {
         isRead: n.is_read || false
       })))
     }
-    
-    console.log('[首页] 通知未读数:', count, '历史通知数:', notifications.length)
+
+    console.log('[首页] 最终未读数:', pushState.unreadCount, '历史通知数:', pushState.notifications.length)
   } catch (e) {
     console.error('[首页] 加载通知失败:', e)
   }
@@ -339,6 +347,7 @@ async function loadNotificationCount() {
   display: flex;
   align-items: center;
   justify-content: center;
+  position: relative;
   position: relative;
 }
 

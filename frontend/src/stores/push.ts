@@ -36,26 +36,29 @@ let connectionCheckInterval: ReturnType<typeof setInterval> | null = null
 
 /**
  * 初始化推送服务
+ * @param userId 用户ID
+ * @param token 认证token
+ * @param subDepartment 二级部门名称
  */
-export function initPush(userId: string, token?: string) {
+export function initPush(userId: string, token?: string, subDepartment?: string) {
   // 防止重复初始化
   if (isInitialized) {
     console.log('[Push] 已连接，跳过')
     return
   }
-  
+
   isInitialized = true
-  pushService.init(userId, token)
-  
+  pushService.init(userId, token, subDepartment)
+
   // 监听消息
   pushService.onMessage(handleMessage)
-  
+
   // 监听连接状态
   connectionCheckInterval = setInterval(() => {
     pushState.isConnected = pushService.isConnected()
   }, 1000)
-  
-  console.log('[Push] 推送服务已初始化，用户:', userId)
+
+  console.log('[Push] 推送服务已初始化，用户:', userId, '二级部门:', subDepartment)
 }
 
 /**

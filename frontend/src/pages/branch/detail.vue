@@ -65,10 +65,6 @@
 
         <!-- 操作按钮 -->
         <view class="btn-section">
-            <button class="btn-favorite" @click="toggleFavorite">
-                <text class="favorite-icon">{{ isFavorite ? '★' : '☆' }}</text>
-                <text>{{ isFavorite ? '已收藏' : '收藏' }}</text>
-            </button>
             <button class="btn-edit" @click="handleEdit">编辑</button>
             <button class="btn-delete" @click="handleDelete">删除</button>
         </view>

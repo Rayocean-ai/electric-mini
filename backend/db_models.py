@@ -99,6 +99,7 @@ class User(Base):
     phone = Column(String(20), nullable=True)
     email = Column(String(100), nullable=True)
     department = Column(String(50), nullable=True)
+    sub_department = Column(String(50), nullable=True)
     position = Column(String(50), nullable=True)
     status = Column(String(20), default="active")
     created_at = Column(DateTime(timezone=True), server_default=func.now())

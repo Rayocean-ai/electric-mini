@@ -43,6 +43,11 @@ class UserLogin(BaseModel):
     password: str = Field(..., description="密码")
 
 
+class PhoneRegister(BaseModel):
+    """手机号注册请求"""
+    phone: str = Field(..., description="手机号", pattern=r"^1[3-9]\d{9}$")
+
+
 class UserInfo(BaseModel):
     """用户信息"""
     id: int = Field(..., description="用户ID")
@@ -320,6 +325,7 @@ class Personnel(BaseModel):
     phone: Optional[str] = Field(None, description="联系电话")
     email: Optional[str] = Field(None, description="邮箱")
     department: Optional[str] = Field(None, description="部门")
+    sub_department: Optional[str] = Field(None, description="二级部门")
     position: Optional[str] = Field(None, description="职位")
     avatar: Optional[str] = Field(None, description="头像URL")
     status: str = Field("active", description="状态: active-在职, inactive-离职")
@@ -335,6 +341,7 @@ class PersonnelCreate(BaseModel):
     phone: Optional[str] = Field(None, description="联系电话")
     email: Optional[str] = Field(None, description="邮箱")
     department: Optional[str] = Field(None, description="部门")
+    sub_department: Optional[str] = Field(None, description="二级部门")
     position: Optional[str] = Field(None, description="职位")
 
 
@@ -345,6 +352,7 @@ class PersonnelUpdate(BaseModel):
     phone: Optional[str] = Field(None, description="联系电话")
     email: Optional[str] = Field(None, description="邮箱")
     department: Optional[str] = Field(None, description="部门")
+    sub_department: Optional[str] = Field(None, description="二级部门")
     position: Optional[str] = Field(None, description="职位")
     status: Optional[str] = Field(None, description="状态")
 
